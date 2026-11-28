@@ -2,11 +2,11 @@
 // Maintenance forwards the request to community, which creates a DRAFT that
 // an admin reviews and publishes on the Announcements page.
 //
-// An attempt that could not be confirmed is kept in memory only (never the
-// session token), so Retry resends the same Idempotency-Key and payload and
-// cannot create a second draft.
+// Attempts whose outcome is uncertain stay pending in memory (never the
+// session token); see announcementDraftAttempts.js.
+import { createDraftAttempts } from './announcementDraftAttempts.js';
+
 const pendingAttempts = new Map();
-const RETRYABLE = new Set(['COMMUNITY_UNAVAILABLE', 'OPERATION_IN_PROGRESS']);
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -27,6 +27,7 @@ export function mountAnnouncementDraft({ container, request, user, apiRequest, o
   }
 
   const attemptId = `${user.id}:${request.id}`;
+  const attempts = createDraftAttempts({ apiRequest, store: pendingAttempts });
   let active = true;
   let sending = false;
 
@@ -150,12 +151,16 @@ export function mountAnnouncementDraft({ container, request, user, apiRequest, o
       control.disabled = locked;
     }
 
+    // The attempt is recorded before sending, so "pending" is also true
+    // while the first request is in flight.
     submit.hidden = Boolean(pending);
     submit.disabled = sending;
+    submit.textContent = sending ? 'Sending…' : 'Create draft';
     retry.hidden = !pending;
     discard.hidden = !pending;
     retry.disabled = sending;
     discard.disabled = sending;
+    retry.textContent = sending ? 'Sending…' : 'Retry';
 
     if (pending) {
       title.value = pending.payload.title;
@@ -164,25 +169,22 @@ export function mountAnnouncementDraft({ container, request, user, apiRequest, o
       buildingField.hidden = pending.payload.audienceType !== 'BUILDING';
       if (!buildingField.hidden) loadBuildings();
       if (pending.payload.buildingId) building.value = pending.payload.buildingId;
-      status.textContent = 'Pending: community did not confirm the draft. Retry sends the same request and will not create a duplicate.';
+    }
+
+    if (pending && !sending) {
+      status.textContent = 'Pending: the draft was not confirmed and may already exist. Retry sends the same request and will not create a duplicate.';
       status.hidden = false;
     }
   }
 
-  async function send(attempt) {
+  async function send(operation) {
     sending = true;
     showError('');
+    status.hidden = true;
     render();
-    const label = submit.textContent;
-    submit.textContent = 'Sending…';
 
     try {
-      const data = await apiRequest(
-        `/maintenance-requests/${encodeURIComponent(request.id)}/announcement-drafts`,
-        { method: 'POST', body: attempt.payload, headers: { 'Idempotency-Key': attempt.key } }
-      );
-
-      pendingAttempts.delete(attemptId);
+      const data = await operation();
       if (!active) return;
 
       form.reset();
@@ -198,20 +200,10 @@ export function mountAnnouncementDraft({ container, request, user, apiRequest, o
         return;
       }
 
-      if (RETRYABLE.has(error.code)) {
-        pendingAttempts.set(attemptId, attempt);
-      } else {
-        pendingAttempts.delete(attemptId);
-        status.hidden = true;
-      }
-
       if (active) showError(error.message);
     } finally {
       sending = false;
-      if (active) {
-        submit.textContent = label;
-        render();
-      }
+      if (active) render();
     }
   }
 
@@ -230,17 +222,18 @@ export function mountAnnouncementDraft({ container, request, user, apiRequest, o
     if (Array.from(payload.body).length < 10) return showError('Message must contain at least 10 characters.');
     if (payload.audienceType === 'BUILDING' && !payload.buildingId) return showError('Choose a building.');
 
-    status.hidden = true;
-    send({ key: crypto.randomUUID(), payload });
+    send(() => attempts.submit(attemptId, request.id, payload));
   });
 
   retry.addEventListener('click', () => {
-    const pending = pendingAttempts.get(attemptId);
-    if (pending && !sending) send(pending);
+    if (attempts.pending(attemptId) && !sending) {
+      send(() => attempts.retry(attemptId, request.id));
+    }
   });
 
   discard.addEventListener('click', () => {
-    pendingAttempts.delete(attemptId);
+    if (sending) return;
+    attempts.discard(attemptId);
     status.hidden = true;
     showError('');
     render();

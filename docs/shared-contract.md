@@ -172,6 +172,11 @@ Error:
   | 409 | `CANCELLATION_TOO_LATE` | A resident tried to cancel inside the cancellation cutoff. |
   | 409 | `BOOKING_NOT_CANCELLABLE` | The booking is not confirmed any more, or has ended. |
   | 404 | `BOOKING_NOT_FOUND` | The booking does not exist, or belongs to another resident. |
+  | 404 | `FACILITY_NOT_FOUND` | The facility does not exist, or is inactive where an active one is required. |
+  | 404 | `PREVIEW_NOT_FOUND` | The closure preview does not exist, or belongs to another admin. |
+  | 404 | `CLOSURE_NOT_FOUND` | The closure does not exist. |
+  | 409 | `CLOSURE_NOT_ACTIVE` | Only an active closure can be cleared. |
+  | 503 | `SERVICE_UNAVAILABLE` | The database cannot be reached. No details are returned. |
 
 - 429: rate limit exceeded.
 - 500: unexpected server error; no internal details returned.

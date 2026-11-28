@@ -5,6 +5,7 @@ import test from 'node:test';
 process.env.DATABASE_URL = 'postgresql://u:p@localhost/db';
 process.env.SERVICE_NAME = 'bookings';
 process.env.AUTH_SERVICE_KEY = 'a'.repeat(64);
+process.env.MAINTENANCE_AUTH_KEY = 'b'.repeat(64);
 process.env.IDENTITY_BASE_URL = 'http://127.0.0.1:9';
 
 const { database } = await import('../src/config/database.js');

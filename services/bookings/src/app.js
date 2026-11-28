@@ -6,6 +6,8 @@ import facilityRoutes from './routes/facilityRoutes.js';
 import bookingPolicyRoutes from './routes/bookingPolicyRoutes.js';
 import availabilityRoutes from './routes/availabilityRoutes.js';
 import bookingRoutes from './routes/bookingRoutes.js';
+import adminClosureRoutes from './routes/adminClosureRoutes.js';
+import internalClosureRoutes from './routes/internalClosureRoutes.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -36,6 +38,8 @@ app.use('/api/v1', facilityRoutes);
 app.use('/api/v1', bookingPolicyRoutes);
 app.use('/api/v1', availabilityRoutes);
 app.use('/api/v1', bookingRoutes);
+app.use('/api/v1', adminClosureRoutes);
+app.use('/internal/v1', internalClosureRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

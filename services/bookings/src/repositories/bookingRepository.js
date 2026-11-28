@@ -171,3 +171,56 @@ export async function cancelBooking(db, { bookingId, cancelledBy, reason }) {
   );
   return result.rows[0] ?? null;
 }
+
+// Lock level (c): the CONFIRMED bookings of one facility that overlap
+// startAt..endAt (half-open), locked in ascending id order. Take only after
+// the facility lock (b). Call only inside withTransaction.
+export async function selectAffectedBookingsForUpdate(db, facilityId, startAt, endAt) {
+  const result = await db.query(
+    `
+  SELECT
+    id,
+    user_id AS "userId",
+    unit_id AS "unitId",
+    start_at AS "startAt",
+    end_at AS "endAt"
+  FROM bookings.bookings
+  WHERE facility_id = $1::uuid
+    AND status = 'CONFIRMED'
+    AND start_at < $3::timestamptz
+    AND end_at > $2::timestamptz
+  ORDER BY id ASC
+  FOR UPDATE
+`,
+    [facilityId, startAt, endAt]
+  );
+  return result.rows;
+}
+
+// Cancels the given CONFIRMED bookings for a closure, recording the closure,
+// who cancelled and why. Returns the cancelled rows. Call only inside
+// withTransaction, after selectAffectedBookingsForUpdate.
+export async function cancelBookingsForClosure(db, { bookingIds, closureId, cancelledBy, reason }) {
+  const result = await db.query(
+    `
+  UPDATE bookings.bookings
+  SET status = 'CANCELLED',
+      cancelled_by = $3::uuid,
+      cancelled_at = CURRENT_TIMESTAMP,
+      cancellation_reason = $4::text,
+      closure_id = $2::uuid,
+      updated_at = CURRENT_TIMESTAMP
+  WHERE id = ANY($1::uuid[])
+    AND status = 'CONFIRMED'
+  RETURNING
+    id,
+    user_id AS "userId",
+    unit_id AS "unitId",
+    facility_id AS "facilityId",
+    start_at AS "startAt",
+    end_at AS "endAt"
+`,
+    [bookingIds, closureId, cancelledBy, reason]
+  );
+  return result.rows;
+}

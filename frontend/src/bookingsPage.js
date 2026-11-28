@@ -1,5 +1,6 @@
 import './bookings.css';
 import { mountBookingsAdmin } from './bookingsAdmin.js';
+import { mountClosuresAdmin } from './closuresAdmin.js';
 
 const TIME_ZONE = 'Africa/Cairo';
 const ADVANCE_DAYS = 7;
@@ -403,6 +404,7 @@ export function mountBookingsPage({ container, apiRequest, user, onUnauthorized 
   });
 
   let cleanupAdmin = null;
+  let cleanupClosures = null;
 
   if (isAdmin) {
     const adminArea = document.createElement('div');
@@ -414,6 +416,18 @@ export function mountBookingsPage({ container, apiRequest, user, onUnauthorized 
       showNotice,
       clearMessages,
       isActive: () => active
+    });
+
+    const closuresArea = document.createElement('div');
+    adminArea.after(closuresArea);
+    cleanupClosures = mountClosuresAdmin({
+      container: closuresArea,
+      call,
+      handleError,
+      showNotice,
+      clearMessages,
+      isActive: () => active,
+      onBookingsChanged: () => loadBookings()
     });
   }
 
@@ -431,6 +445,7 @@ export function mountBookingsPage({ container, apiRequest, user, onUnauthorized 
   return () => {
     active = false;
     cleanupAdmin?.();
+    cleanupClosures?.();
     listVersion++;
     slotVersion++;
     section.remove();

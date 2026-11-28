@@ -41,6 +41,7 @@ function showLogin(message = '') {
 // service credentials; only the signed-in user's in-memory token.
 const API_BASES = {
   maintenance: '/maintenance-api',
+  bookings: '/bookings-api',
   community: '/community-api'
 };
 

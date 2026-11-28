@@ -161,6 +161,23 @@ Error:
 - 403: insufficient role or failed ownership check.
 - 404: resource does not exist.
 - 409: conflicting booking, state, or idempotency payload.
+
+  The bookings service uses these booking-specific error codes:
+
+  | Status | Code | Meaning |
+  | --- | --- | --- |
+  | 409 | `BOOKING_CONFLICT` | The requested slot overlaps an existing booking. |
+  | 409 | `BOOKING_LIMIT_REACHED` | The unit already holds the maximum number of active bookings. |
+  | 409 | `FACILITY_CLOSED` | An active closure covers the requested time. |
+  | 409 | `CANCELLATION_TOO_LATE` | A resident tried to cancel inside the cancellation cutoff. |
+  | 409 | `BOOKING_NOT_CANCELLABLE` | The booking is not confirmed any more, or has ended. |
+  | 404 | `BOOKING_NOT_FOUND` | The booking does not exist, or belongs to another resident. |
+  | 404 | `FACILITY_NOT_FOUND` | The facility does not exist, or is inactive where an active one is required. |
+  | 404 | `PREVIEW_NOT_FOUND` | The closure preview does not exist, or belongs to another admin. |
+  | 404 | `CLOSURE_NOT_FOUND` | The closure does not exist. |
+  | 409 | `CLOSURE_NOT_ACTIVE` | Only an active closure can be cleared. |
+  | 503 | `SERVICE_UNAVAILABLE` | The database cannot be reached. No details are returned. |
+
 - 429: rate limit exceeded.
 - 500: unexpected server error; no internal details returned.
 - 503: a required dependency is unavailable.

@@ -5,7 +5,11 @@ import {
   readFeePolicy,
   replaceFeePolicy
 } from '../controllers/feePolicyController.js';
-import { createInvoiceGeneration } from '../controllers/invoiceController.js';
+import {
+  createInvoiceGeneration,
+  createStatement,
+  readStatement
+} from '../controllers/invoiceController.js';
 import {
   createPayment,
   readOverdueInvoices
@@ -27,6 +31,8 @@ router.put('/fee-policy', replaceFeePolicy);
 router.post('/invoice-generations', createInvoiceGeneration);
 router.post('/payments', createPayment);
 router.get('/overdue-invoices', readOverdueInvoices);
+router.post('/statements', createStatement);
+router.get('/statements/:billingPeriod', readStatement);
 
 router.post('/announcements', createAnnouncement);
 router.patch('/announcements/:id', updateAnnouncement);

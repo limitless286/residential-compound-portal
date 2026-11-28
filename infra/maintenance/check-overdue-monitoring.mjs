@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 process.chdir(root);
 const path = name => resolve(root, '.deployment', name);
 const config = JSON.parse(readFileSync(path('monitor-environment.json'), 'utf8')).Variables;
-const expected = 'ep-holy-sound-b9pf6vdt';
+const expected = 'ep-icy-night-b93eltre';
 if (config.MONITOR_EXPECTED_ENDPOINT !== expected) throw new Error('Writes are restricted to community-testing.');
 for (const kind of ['scanner', 'consumer']) {
   const env = aws(['lambda', 'get-function-configuration', '--function-name', 'compound-maintenance-overdue-' + kind, '--query', 'Environment.Variables']);

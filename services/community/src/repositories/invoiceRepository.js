@@ -113,6 +113,35 @@ export async function selectOverdueInvoices(db, { unitId, limit, offset }) {
   };
 }
 
+// Totals for one billing period, read from the balances view.
+export async function summarizeBillingPeriod(db, periodStart) {
+  const result = await db.query(
+    `SELECT
+       COUNT(*)::INTEGER AS "invoiceCount",
+       COALESCE(SUM(b.amount_minor), 0)::BIGINT AS "billedMinor",
+       COALESCE(SUM(b.paid_amount_minor), 0)::BIGINT AS "paidMinor",
+       COALESCE(SUM(b.remaining_amount_minor), 0)::BIGINT AS "remainingMinor",
+       COUNT(*) FILTER (WHERE b.status = 'PAID')::INTEGER AS "paidCount",
+       COUNT(*) FILTER (WHERE b.is_overdue)::INTEGER AS "overdueCount",
+       MIN(b.currency) AS currency
+     FROM community.invoice_balances b
+     WHERE b.billing_period = $1::DATE`,
+    [periodStart]
+  );
+
+  const row = result.rows[0];
+
+  return {
+    invoiceCount: row.invoiceCount,
+    billedMinor: Number(row.billedMinor),
+    paidMinor: Number(row.paidMinor),
+    remainingMinor: Number(row.remainingMinor),
+    paidCount: row.paidCount,
+    overdueCount: row.overdueCount,
+    currency: row.currency
+  };
+}
+
 export async function selectInvoiceById(db, invoiceId) {
   const result = await db.query(
     `SELECT ${INVOICE_COLUMNS}

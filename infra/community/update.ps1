@@ -79,6 +79,27 @@ if (
 
 Write-Host "PASS: community Lambda code updated and health check passed."
 
+# The billing worker runs from the same package.
+$workers = aws lambda list-functions --query "Functions[].FunctionName" --output json @awsOptions | ConvertFrom-Json
+
+if (@($workers) -contains "compound-community-billing-worker") {
+    aws lambda update-function-code `
+        --function-name compound-community-billing-worker `
+        --zip-file "fileb://$packagePath" `
+        --query "FunctionName" `
+        @awsOptions | Out-Null
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Billing worker code update failed."
+    }
+
+    aws lambda wait function-updated-v2 `
+        --function-name compound-community-billing-worker `
+        @awsOptions
+
+    Write-Host "PASS: billing worker code updated."
+}
+
 $apiIdPath = Join-Path $deploymentDirectory "community-api-id.txt"
 
 if (Test-Path $apiIdPath) {

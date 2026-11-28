@@ -1,10 +1,13 @@
 import serverless from 'serverless-http';
-import app from './app.js';
+import { loadRuntimeSecrets } from './config/loadRuntimeSecrets.js';
 
+// Authentication and database modules read their configuration when
+// imported, so secrets are loaded before the application is imported.
+await loadRuntimeSecrets();
+
+const { default: app } = await import('./app.js');
 const handleRequest = serverless(app);
 
-// The response is returned before the handler resolves. Nothing is left
-// running after it: the database pool is reused by the next invocation.
 export async function handler(event, context) {
   context.callbackWaitsForEmptyEventLoop = false;
   return handleRequest(event, context);

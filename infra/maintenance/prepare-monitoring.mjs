@@ -22,7 +22,7 @@ try {
   }
   const expected = input.expectedEndpoint;
   if (!/^ep-[a-z0-9-]+$/.test(expected || '')) throw new Error('Invalid expected endpoint.');
-  if (expected !== 'ep-holy-sound-b9pf6vdt' && input.allowSharedDatabase !== true) {
+  if (expected !== 'ep-icy-night-b93eltre' && input.allowSharedDatabase !== true) {
     throw new Error('Only the agreed test endpoint is allowed without explicit shared-database selection.');
   }
   let url;

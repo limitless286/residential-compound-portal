@@ -1,5 +1,6 @@
 import { recordPayment } from '../services/paymentService.js';
 import { listOverdueInvoices } from '../services/invoiceQueryService.js';
+import { publishEvent } from '../clients/eventPublisher.js';
 import { requireIdempotencyKey } from '../utils/validation.js';
 
 export async function createPayment(req, res) {
@@ -14,6 +15,19 @@ export async function createPayment(req, res) {
 
   if (result.replayed) {
     res.setHeader('Idempotent-Replayed', 'true');
+  } else {
+    const { payment, invoice } = result.data;
+
+    // Awaited before responding: no work continues after the response.
+    await publishEvent('PAYMENT_RECORDED', {
+      paymentId: payment.id,
+      invoiceId: invoice.id,
+      unitId: invoice.unitId,
+      billingPeriod: invoice.billingPeriod,
+      amountMinor: payment.amountMinor,
+      remainingAmountMinor: invoice.remainingAmountMinor,
+      invoiceStatus: invoice.status
+    }, { requestId: req.requestId });
   }
 
   res.status(result.status).json({

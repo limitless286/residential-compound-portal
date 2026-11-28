@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { requireAuthentication } from '../middleware/requireAuthentication.js';
 import { requireRole } from '../middleware/requireRole.js';
-import { readInvoice, readInvoices } from '../controllers/invoiceController.js';
+import {
+  readInvoice,
+  readInvoices,
+  readPaymentReceipt
+} from '../controllers/invoiceController.js';
 
 const router = Router();
 
@@ -10,5 +14,6 @@ router.use(requireAuthentication, requireRole('ADMIN', 'RESIDENT'));
 
 router.get('/', readInvoices);
 router.get('/:id', readInvoice);
+router.get('/:id/payments/:paymentId/receipt', readPaymentReceipt);
 
 export default router;

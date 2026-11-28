@@ -1,5 +1,5 @@
 param(
-    [string]$ExpectedEndpoint = "ep-holy-sound-b9pf6vdt",
+    [string]$ExpectedEndpoint = "ep-icy-night-b93eltre",
     [switch]$UseServiceDatabase
 )
 $ErrorActionPreference = "Stop"

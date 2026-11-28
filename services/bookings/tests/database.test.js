@@ -5,8 +5,8 @@ process.env.DATABASE_URL = 'postgresql://u:p@localhost/db';
 
 const { database, withTransaction } = await import('../src/config/database.js');
 
-function useFakeClient({ rollbackError } = {}) {
-  const fake = { queries: [], releaseCount: 0 };
+function useFakeClient({ rollbackError, commitError } = {}) {
+  const fake = { queries: [], releaseCount: 0, releaseArgs: [] };
 
   const client = {
     async query(text, values) {
@@ -14,10 +14,14 @@ function useFakeClient({ rollbackError } = {}) {
       if (text === 'ROLLBACK' && rollbackError) {
         throw rollbackError;
       }
+      if (text === 'COMMIT' && commitError) {
+        throw commitError;
+      }
       return { rows: [] };
     },
-    release() {
+    release(discard) {
       fake.releaseCount += 1;
+      fake.releaseArgs.push(discard);
     }
   };
 
@@ -51,6 +55,7 @@ test('success runs BEGIN, set_config and COMMIT, then releases once', async () =
     { text: 'COMMIT' }
   ]);
   assert.equal(fake.releaseCount, 1);
+  assert.deepEqual(fake.releaseArgs, [false]);
 });
 
 test('a thrown error rolls back and is rethrown unchanged', async () => {
@@ -73,6 +78,7 @@ test('a thrown error rolls back and is rethrown unchanged', async () => {
     'ROLLBACK'
   ]);
   assert.equal(fake.releaseCount, 1);
+  assert.deepEqual(fake.releaseArgs, [false]);
 });
 
 test('lock timeout 55P03 becomes 503 SERVICE_BUSY after ROLLBACK', async () => {
@@ -87,6 +93,7 @@ test('lock timeout 55P03 becomes 503 SERVICE_BUSY after ROLLBACK', async () => {
 
   assert.equal(queryTexts(fake).at(-1), 'ROLLBACK');
   assert.equal(fake.releaseCount, 1);
+  assert.deepEqual(fake.releaseArgs, [false]);
 });
 
 test('deadlock 40P01 becomes 503 SERVICE_BUSY', async () => {
@@ -100,6 +107,7 @@ test('deadlock 40P01 becomes 503 SERVICE_BUSY', async () => {
 
   assert.equal(queryTexts(fake).at(-1), 'ROLLBACK');
   assert.equal(fake.releaseCount, 1);
+  assert.deepEqual(fake.releaseArgs, [false]);
 });
 
 test('a failing ROLLBACK does not hide the original error', async () => {
@@ -118,4 +126,45 @@ test('a failing ROLLBACK does not hide the original error', async () => {
 
   assert.equal(queryTexts(fake).at(-1), 'ROLLBACK');
   assert.equal(fake.releaseCount, 1);
+  assert.deepEqual(fake.releaseArgs, [true]);
+});
+
+test('a failing ROLLBACK with a 55P03 error still gives 503 SERVICE_BUSY and discards the connection', async () => {
+  const fake = useFakeClient({ rollbackError: new Error('rollback failed') });
+
+  await assert.rejects(withTransaction(failWithCode('55P03')), (error) => {
+    assert.equal(error.status, 503);
+    assert.equal(error.code, 'SERVICE_BUSY');
+    return true;
+  });
+
+  assert.equal(queryTexts(fake).at(-1), 'ROLLBACK');
+  assert.equal(fake.releaseCount, 1);
+  assert.deepEqual(fake.releaseArgs, [true]);
+});
+
+test('a successful ROLLBACK after a failure returns the connection to the pool', async () => {
+  const fake = useFakeClient();
+
+  await assert.rejects(withTransaction(async () => {
+    throw new Error('work failed');
+  }));
+
+  assert.equal(queryTexts(fake).at(-1), 'ROLLBACK');
+  assert.equal(fake.releaseCount, 1);
+  assert.deepEqual(fake.releaseArgs, [false]);
+});
+
+test('a failing COMMIT is rolled back, rethrown, and the connection is kept', async () => {
+  const commitError = new Error('commit failed');
+  const fake = useFakeClient({ commitError });
+
+  await assert.rejects(withTransaction(async () => 'done'), (error) => {
+    assert.equal(error, commitError);
+    return true;
+  });
+
+  assert.deepEqual(queryTexts(fake).slice(-2), ['COMMIT', 'ROLLBACK']);
+  assert.equal(fake.releaseCount, 1);
+  assert.deepEqual(fake.releaseArgs, [false]);
 });

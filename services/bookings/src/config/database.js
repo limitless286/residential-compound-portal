@@ -30,9 +30,11 @@ const BUSY_ERROR_CODES = new Set(['55P03', '40P01']);
 // Runs work(client) inside one transaction with a transaction-local
 // lock_timeout. Commits when it succeeds, rolls back when it throws, maps
 // lock-timeout and deadlock errors to 503 SERVICE_BUSY, and always
-// releases the connection.
+// releases the connection. If ROLLBACK itself fails the connection is
+// discarded (release(true)) instead of being returned to the pool.
 export async function withTransaction(work) {
   const client = await database.connect();
+  let rollbackFailed = false;
 
   try {
     await client.query('BEGIN');
@@ -43,7 +45,9 @@ export async function withTransaction(work) {
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query('ROLLBACK').catch(() => {
+      rollbackFailed = true;
+    });
 
     if (BUSY_ERROR_CODES.has(error?.code)) {
       throw httpError(503, 'SERVICE_BUSY', 'The service is busy. Please try again.');
@@ -51,6 +55,6 @@ export async function withTransaction(work) {
 
     throw error;
   } finally {
-    client.release();
+    client.release(rollbackFailed);
   }
 }

@@ -1,4 +1,5 @@
 import './bookings.css';
+import { mountBookingsAdmin } from './bookingsAdmin.js';
 
 const TIME_ZONE = 'Africa/Cairo';
 const ADVANCE_DAYS = 7;
@@ -401,6 +402,21 @@ export function mountBookingsPage({ container, apiRequest, user, onUnauthorized 
     loadBookings();
   });
 
+  let cleanupAdmin = null;
+
+  if (isAdmin) {
+    const adminArea = document.createElement('div');
+    find('[data-book]').after(adminArea);
+    cleanupAdmin = mountBookingsAdmin({
+      container: adminArea,
+      call,
+      handleError,
+      showNotice,
+      clearMessages,
+      isActive: () => active
+    });
+  }
+
   if (!isAdmin) {
     const today = cairoToday();
     dateInput.min = today;
@@ -414,6 +430,7 @@ export function mountBookingsPage({ container, apiRequest, user, onUnauthorized 
 
   return () => {
     active = false;
+    cleanupAdmin?.();
     listVersion++;
     slotVersion++;
     section.remove();

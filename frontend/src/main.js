@@ -37,7 +37,13 @@ function showLogin(message = '') {
   document.querySelector('#login').focus();
 }
 
-async function apiRequest(path, { method = 'GET', body } = {}) {
+const API_SERVICES = new Set(['maintenance', 'bookings', 'community']);
+
+async function apiRequest(path, { method = 'GET', body, service = 'maintenance' } = {}) {
+  if (!API_SERVICES.has(service)) {
+    throw new Error('Unknown service.');
+  }
+
   const headers = { Accept: 'application/json' };
 
   if (accessToken) {
@@ -51,7 +57,7 @@ async function apiRequest(path, { method = 'GET', body } = {}) {
   let response;
 
   try {
-    response = await fetch(`/maintenance-api${path}`, {
+    response = await fetch(`/${service}-api${path}`, {
       method,
       headers,
       credentials: 'omit',

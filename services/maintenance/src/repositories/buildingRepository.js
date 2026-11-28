@@ -14,6 +14,15 @@ export async function insertBuilding({ code, name }) {
   return result.rows[0];
 }
 
+export async function buildingExists(id) {
+  const result = await database.query(
+    'SELECT 1 FROM identity.buildings WHERE id = $1',
+    [id]
+  );
+
+  return result.rowCount === 1;
+}
+
 export async function selectBuildings({ limit, offset }) {
   const result = await database.query(
     `SELECT

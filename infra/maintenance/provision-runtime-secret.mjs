@@ -49,6 +49,19 @@ if (secret.BOOKINGS_AUTH_KEY === secret.COMMUNITY_AUTH_KEY) {
   throw new Error('Identity service keys must be distinct.');
 }
 
+// Optional credential for community's internal draft endpoint, written by
+// configure-announcement-drafts.mjs. Kept so a re-run does not drop it.
+const communityServiceKey = local.COMMUNITY_SERVICE_KEY?.trim();
+
+if (communityServiceKey) {
+  if (!/^[a-f0-9]{64}$/.test(communityServiceKey) ||
+      [secret.BOOKINGS_AUTH_KEY, secret.COMMUNITY_AUTH_KEY].includes(communityServiceKey)) {
+    throw new Error('Invalid key configuration: COMMUNITY_SERVICE_KEY');
+  }
+
+  secret.COMMUNITY_SERVICE_KEY = communityServiceKey;
+}
+
 const executable = process.platform === 'win32' ? 'aws.exe' : 'aws';
 const secretName = 'compound/maintenance/runtime';
 

@@ -1,6 +1,7 @@
 import { mountOverdueNotifications } from './overdueNotifications.js';
 import { mountMaintenanceOverview } from './maintenanceOverview.js';
 import { mountRequestActions } from './requestActions.js';
+import { mountAnnouncementDraft } from './announcementDraftAction.js';
 import { mountRequestCreation } from './createRequest.js';
 const statusLabels = {
   OPEN: 'Open',
@@ -304,7 +305,7 @@ export function mountMaintenanceWorkspace({ apiRequest, user, onUnauthorized, co
         card.prepend(message);
       }
 
-      cleanupRequestActions = mountRequestActions({
+      const cleanupActions = mountRequestActions({
         container: card,
         request,
         user,
@@ -315,6 +316,17 @@ export function mountMaintenanceWorkspace({ apiRequest, user, onUnauthorized, co
         },
         onUnauthorized
       });
+      const cleanupDraft = mountAnnouncementDraft({
+        container: card,
+        request,
+        user,
+        apiRequest,
+        onUnauthorized
+      });
+      cleanupRequestActions = () => {
+        cleanupActions();
+        cleanupDraft();
+      };
     } catch (error) {
       if (!active || version !== viewVersion) return;
       container.replaceChildren();

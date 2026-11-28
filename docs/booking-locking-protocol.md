@@ -87,6 +87,31 @@ After taking (b), lock the booking row (c) and read its status again. If it
 is no longer cancellable (for example, a closure or another request already
 cancelled it), stop and return the appropriate error.
 
+### Facility changes and existing bookings
+
+Deactivating a facility or changing its opening hours applies to **new**
+bookings only. Confirmed bookings that already exist are kept as they are,
+even if they now fall outside the opening hours or the facility is
+inactive. Residents still see them in their booking list and can cancel
+them under the normal rules.
+
+Cancelling the affected bookings is always a separate, deliberate action:
+an admin cancels them one by one with a reason, or uses a facility closure,
+which previews the affected bookings before confirming. The bookings
+service never cancels bookings as a side effect of a facility edit.
+
+This is safe with concurrent booking creation because both sides take the
+facility row lock (b):
+
+- An edit or opening-hours change holds (b) while it writes.
+- Booking creation takes (b) and only then reads the facility status and
+  the opening hours (see "Read after locking").
+
+So a booking created at the same moment as a deactivation or an hours
+change either commits first, and is kept, or waits for the change to
+commit and is then checked against the new status and hours. It can never
+be accepted against the old values after the change has committed.
+
 ## 5. Final safety net
 
 The `bookings_no_overlap` constraint stays in place. If it ever fires

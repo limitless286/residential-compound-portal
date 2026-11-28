@@ -1,6 +1,7 @@
 ﻿import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { requireAuthentication } from './middleware/requireAuthentication.js';
+import { isDatabaseUnavailable } from './utils/databaseErrors.js';
 import facilityRoutes from './routes/facilityRoutes.js';
 import bookingPolicyRoutes from './routes/bookingPolicyRoutes.js';
 import availabilityRoutes from './routes/availabilityRoutes.js';
@@ -64,6 +65,10 @@ app.use((error, req, res, next) => {
     status = error.status;
     code = error.code;
     message = error.message;
+  } else if (isDatabaseUnavailable(error)) {
+    status = 503;
+    code = 'SERVICE_UNAVAILABLE';
+    message = 'The service is temporarily unavailable. Please try again.';
   } else {
     status = 500;
     code = 'INTERNAL_ERROR';

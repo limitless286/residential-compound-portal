@@ -157,3 +157,10 @@ These were observed on Floci 2.5.0 with IAM enforcement on.
   machine. On Floci, the scheduler role is therefore documentation only.
 - **Step Functions does use the state machine role.** A machine whose role
   lacks `sns:Publish` failed with `States.Permissions`.
+- **S3 does not authenticate unsigned requests.** The public access block is
+  on and the policy status is "not public", yet an anonymous request can list
+  buckets and read objects. A presigned link also still works after its
+  `X-Amz-Expires` value is changed. On Floci, the 5-minute link lifetime and
+  the privacy of the bucket are therefore not enforced; on AWS both requests
+  are refused. Signed requests are checked: roles are limited to their
+  prefixes, and uploads without SSE-KMS are refused.

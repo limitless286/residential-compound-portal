@@ -86,6 +86,12 @@ app.use((error, req, res, next) => {
     outcome: 'FAILED',
     status,
     code,
+    // Unexpected failures keep the error class and driver code (never the
+    // message, which can echo request data) so they can be diagnosed.
+    ...(status === 500 && {
+      errorName: error?.name,
+      errorCode: typeof error?.code === 'string' ? error.code : undefined
+    }),
     requestId: req.requestId
   }));
 

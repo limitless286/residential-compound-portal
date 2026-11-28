@@ -107,7 +107,7 @@ export function mountBookingsPage({ container, apiRequest, user, onUnauthorized 
       <div class="request-filters">
         <label>
           Status
-          <select data-status>
+          <select data-booking-status>
             <option value="">All bookings</option>
             <option value="CONFIRMED">Confirmed</option>
             <option value="CANCELLED">Cancelled</option>
@@ -355,7 +355,7 @@ export function mountBookingsPage({ container, apiRequest, user, onUnauthorized 
     listMessage.textContent = 'Loading bookings...';
 
     const query = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
-    const status = find('[data-status]').value;
+    const status = find('[data-booking-status]').value;
     if (status) query.set('status', status);
 
     try {
@@ -383,7 +383,7 @@ export function mountBookingsPage({ container, apiRequest, user, onUnauthorized 
     searchSlots();
   });
 
-  find('[data-status]').addEventListener('change', () => {
+  find('[data-booking-status]').addEventListener('change', () => {
     offset = 0;
     loadBookings();
   });

@@ -8,6 +8,7 @@ import { selectInvoiceById } from '../repositories/invoiceRepository.js';
 import { executeIdempotent, idempotencyStore } from './idempotencyService.js';
 import { httpError } from '../utils/httpError.js';
 import { logAction } from '../utils/logger.js';
+import { formatMinor } from '../utils/receiptPdf.js';
 import {
   invalidInput,
   requireBody,
@@ -146,7 +147,7 @@ export async function recordPayment(
             409,
             'OVERPAYMENT',
             'The payment exceeds the remaining balance of ' +
-              remainingAmountMinor + ' minor units.'
+              formatMinor(remainingAmountMinor, invoice.currency) + '.'
           );
         }
 

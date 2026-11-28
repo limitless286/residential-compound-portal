@@ -1,0 +1,136 @@
+{
+  "Comment": "Community monthly close: summarize the closing month, write its statement to S3, remind admins if next month's invoices are missing, then publish a summary.",
+  "StartAt": "SummarizePeriod",
+  "States": {
+    "SummarizePeriod": {
+      "Type": "Task",
+      "Resource": "{{WORKER_ARN}}",
+      "Parameters": {
+        "action": "summarizePeriod",
+        "input.$": "$"
+      },
+      "ResultPath": "$.summary",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed", "Lambda.ServiceException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "BuildStatement"
+    },
+    "BuildStatement": {
+      "Type": "Task",
+      "Resource": "{{WORKER_ARN}}",
+      "Parameters": {
+        "action": "buildStatement",
+        "billingPeriod.$": "$.summary.billingPeriod"
+      },
+      "ResultPath": "$.statement",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed", "Lambda.ServiceException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "NextMonthInvoicesGenerated"
+    },
+    "NextMonthInvoicesGenerated": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.summary.nextPeriodInvoiceCount",
+          "NumericEquals": 0,
+          "Next": "RemindToGenerateInvoices"
+        }
+      ],
+      "Default": "PublishSummary"
+    },
+    "RemindToGenerateInvoices": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "{{TOPIC_ARN}}",
+        "Subject": "Community invoices not generated",
+        "Message": {
+          "type": "INVOICES_NOT_GENERATED",
+          "billingPeriod.$": "$.summary.nextBillingPeriod"
+        },
+        "MessageAttributes": {
+          "eventType": {
+            "DataType": "String",
+            "StringValue": "INVOICES_NOT_GENERATED"
+          }
+        }
+      },
+      "ResultPath": null,
+      "Next": "PublishSummary"
+    },
+    "PublishSummary": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "{{TOPIC_ARN}}",
+        "Subject": "Community monthly close",
+        "Message": {
+          "type": "MONTHLY_CLOSE",
+          "summary.$": "$.summary",
+          "statement.$": "$.statement"
+        },
+        "MessageAttributes": {
+          "eventType": {
+            "DataType": "String",
+            "StringValue": "MONTHLY_CLOSE"
+          }
+        }
+      },
+      "ResultPath": null,
+      "Next": "Done"
+    },
+    "Done": {
+      "Type": "Succeed"
+    },
+    "NotifyFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "{{TOPIC_ARN}}",
+        "Subject": "Community monthly close failed",
+        "Message": {
+          "type": "MONTHLY_CLOSE_FAILED",
+          "error.$": "$.error.Error"
+        },
+        "MessageAttributes": {
+          "eventType": {
+            "DataType": "String",
+            "StringValue": "MONTHLY_CLOSE_FAILED"
+          }
+        }
+      },
+      "ResultPath": null,
+      "Next": "Failed"
+    },
+    "Failed": {
+      "Type": "Fail",
+      "Error": "MonthlyCloseFailed",
+      "Cause": "A monthly close step failed after retries."
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokeBillingWorker",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": [
+        "arn:aws:lambda:us-east-1:000000000000:function:compound-community-billing-worker",
+        "arn:aws:lambda:us-east-1:000000000000:function:compound-community-billing-worker:*"
+      ]
+    },
+    {
+      "Sid": "PublishEvents",
+      "Effect": "Allow",
+      "Action": "sns:Publish",
+      "Resource": "arn:aws:sns:us-east-1:000000000000:compound-community-events"
+    },
+    {
+      "Sid": "UseCommunityKeyForTopic",
+      "Effect": "Allow",
+      "Action": [
+        "kms:Decrypt",
+        "kms:GenerateDataKey"
+      ],
+      "Resource": "{{KMS_KEY_ARN}}"
+    }
+  ]
+}

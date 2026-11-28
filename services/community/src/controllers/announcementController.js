@@ -10,6 +10,7 @@ import {
   markAnnouncementRead
 } from '../services/announcementReadService.js';
 import { createMaintenanceDraft } from '../services/announcementDraftService.js';
+import { publishEvent } from '../clients/eventPublisher.js';
 import { requireIdempotencyKey } from '../utils/validation.js';
 
 function send(res, req, status, data) {
@@ -53,12 +54,24 @@ export async function updateAnnouncement(req, res) {
 }
 
 export async function publishAnnouncement(req, res) {
-  send(res, req, 200, await approveAnnouncement({
+  const approved = await approveAnnouncement({
     user: req.auth.user,
     announcementId: req.params.id,
     body: req.body,
     requestId: req.requestId
-  }));
+  });
+
+  // Identifiers and schedule only; the title and body stay in the database.
+  await publishEvent('ANNOUNCEMENT_PUBLISHED', {
+    announcementId: approved.id,
+    audienceType: approved.audienceType,
+    buildingId: approved.buildingId ?? null,
+    status: approved.status,
+    publishAt: approved.publishAt,
+    expiresAt: approved.expiresAt ?? null
+  }, { requestId: req.requestId });
+
+  send(res, req, 200, approved);
 }
 
 export async function readAnnouncementReceipts(req, res) {

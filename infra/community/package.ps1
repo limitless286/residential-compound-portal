@@ -70,10 +70,15 @@ try {
     foreach ($required in @(
         "src/lambda.js",
         "src/app.js",
+        "src/workers/billingWorker.js",
         "package.json",
         "node_modules/serverless-http/package.json",
         "node_modules/pg/package.json",
-        "node_modules/express/package.json"
+        "node_modules/express/package.json",
+        "node_modules/@aws-sdk/client-s3/package.json",
+        "node_modules/@aws-sdk/s3-request-presigner/package.json",
+        "node_modules/@aws-sdk/client-sns/package.json",
+        "node_modules/@aws-sdk/client-secrets-manager/package.json"
     )) {
         if ($null -eq $verification.GetEntry($required)) {
             throw "Missing package entry: $required"

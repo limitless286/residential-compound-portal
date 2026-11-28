@@ -242,6 +242,9 @@ export function mountFeesPage({ container, apiRequest, user, onUnauthorized }) {
         showMessage(message,
           `Recorded ${formatMoney(result.payment.amountMinor)}. Invoice is now ${result.invoice.status.replace('_', ' ')}, ` +
           `remaining ${formatMoney(result.invoice.remainingAmountMinor)}.`);
+        // Keep the selected-invoice summary in step with the new balance.
+        summary.textContent = `Unit ${result.invoice.unitId.slice(0, 8)} · ${result.invoice.billingPeriod} · ` +
+          `remaining ${formatMoney(result.invoice.remainingAmountMinor)}`;
         form.paymentReference.value = '';
         invoices.reload();
         overdue?.reload();
@@ -290,6 +293,69 @@ export function mountFeesPage({ container, apiRequest, user, onUnauthorized }) {
 
     reload();
     return { reload };
+  }
+
+  // ---------- Admin: monthly statements (S3) ----------
+  function mountStatementPanel() {
+    const panel = el('section', undefined, 'community-card');
+    panel.innerHTML = `
+      <h3>Monthly statements</h3>
+      <p class="muted">A CSV of every invoice in a month with paid and remaining amounts. Statements are also built automatically on the 1st of each month for the month before.</p>
+      <form class="community-form" data-statement-form novalidate>
+        <div class="field">
+          <label for="statementPeriod">Month</label>
+          <input id="statementPeriod" name="billingPeriod" type="month" required />
+        </div>
+        <button class="button primary" type="submit" data-build>Build statement</button>
+        <button class="button secondary" type="button" data-download>Download CSV</button>
+      </form>
+      <p data-message hidden></p>
+    `;
+    root.append(panel);
+
+    const form = panel.querySelector('[data-statement-form]');
+    const message = panel.querySelector('[data-message]');
+    const build = panel.querySelector('[data-build]');
+    const download = panel.querySelector('[data-download]');
+    form.billingPeriod.value = new Date().toISOString().slice(0, 7);
+
+    function period() {
+      const value = form.billingPeriod.value;
+      if (!/^\d{4}-\d{2}$/.test(value)) {
+        showMessage(message, 'Choose a month.', true);
+        return null;
+      }
+      return value;
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const billingPeriod = period();
+      if (!billingPeriod) return;
+
+      build.disabled = true;
+      showMessage(message, 'Building statement…');
+      await guarded(async () => {
+        const result = await call('/admin/statements', { method: 'POST', body: { billingPeriod } });
+        if (active) {
+          showMessage(message, `${result.billingPeriod}: ${result.invoiceCount} invoices, ` +
+            `${formatMoney(result.paidAmountMinor)} paid, ${formatMoney(result.remainingAmountMinor)} remaining.`);
+        }
+      }, { ...handlers, messageNode: message });
+      build.disabled = false;
+    });
+
+    download.addEventListener('click', async () => {
+      const billingPeriod = period();
+      if (!billingPeriod) return;
+
+      download.disabled = true;
+      await guarded(async () => {
+        const link = await call('/admin/statements/' + encodeURIComponent(billingPeriod));
+        if (active) window.location.assign(link.url);
+      }, { ...handlers, messageNode: message });
+      download.disabled = false;
+    });
   }
 
   // ---------- Invoices list and detail (both roles) ----------
@@ -419,9 +485,17 @@ export function mountFeesPage({ container, apiRequest, user, onUnauthorized }) {
         } else {
           const list = el('ul', undefined, 'community-payments');
           for (const payment of invoice.payments) {
-            list.append(el('li',
-              `${formatDateTime(payment.paidAt)} · ${formatMoney(payment.amountMinor)} · ` +
-              `${payment.paymentMethod === 'CASH' ? 'Cash' : 'Bank transfer'} · ref ${payment.paymentReference}`));
+            const item = el('li');
+            const receipt = button('Receipt (PDF)', 'button table-button');
+            receipt.addEventListener('click', () => downloadReceipt(invoice.id, payment.id, receipt));
+            item.append(
+              el('span',
+                `${formatDateTime(payment.paidAt)} · ${formatMoney(payment.amountMinor)} · ` +
+                `${payment.paymentMethod === 'CASH' ? 'Cash' : 'Bank transfer'} · ref ${payment.paymentReference}`),
+              ' ',
+              receipt
+            );
+            list.append(item);
           }
           detail.append(list);
         }
@@ -431,6 +505,19 @@ export function mountFeesPage({ container, apiRequest, user, onUnauthorized }) {
         detail.append(close);
         detail.hidden = false;
       }, { ...handlers, messageNode: message });
+    }
+
+    // The API returns a short-lived signed link; the file is served with
+    // Content-Disposition: attachment, so the page stays where it is.
+    async function downloadReceipt(invoiceId, paymentId, trigger) {
+      trigger.disabled = true;
+      await guarded(async () => {
+        const link = await call(
+          `/invoices/${encodeURIComponent(invoiceId)}/payments/${encodeURIComponent(paymentId)}/receipt`
+        );
+        if (active) window.location.assign(link.url);
+      }, { ...handlers, messageNode: message });
+      trigger.disabled = false;
     }
 
     if (isAdmin) {
@@ -453,6 +540,7 @@ export function mountFeesPage({ container, apiRequest, user, onUnauthorized }) {
     mountGenerationPanel();
     paymentPanel = mountPaymentPanel();
     overdue = mountOverduePanel();
+    mountStatementPanel();
   }
 
   const invoices = mountInvoices();

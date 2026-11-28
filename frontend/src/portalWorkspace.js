@@ -3,6 +3,7 @@ import { mountResidentAdministration } from './residentsPage.js';
 import { mountPropertiesPage } from './propertiesPage.js';
 import { mountFeesPage } from './feesPage.js';
 import { mountAnnouncementsPage } from './announcementsPage.js';
+import { mountBookingsPage } from './bookingsPage.js';
 
 export function mountPortalWorkspace({ apiRequest, user, onUnauthorized }) {
   const root = document.createElement('div');
@@ -60,7 +61,8 @@ export function mountPortalWorkspace({ apiRequest, user, onUnauthorized }) {
       residents: mountResidentAdministration,
       properties: mountPropertiesPage,
       fees: mountFeesPage,
-      announcements: mountAnnouncementsPage
+      announcements: mountAnnouncementsPage,
+      bookings: mountBookingsPage
     }[key];
 
     cleanups.set(key, mount(options));
@@ -69,6 +71,7 @@ export function mountPortalWorkspace({ apiRequest, user, onUnauthorized }) {
   registerPage('maintenance', 'Maintenance');
   registerPage('fees', 'Fees');
   registerPage('announcements', 'Announcements');
+  registerPage('bookings', 'Bookings');
 
   if (user.role === 'ADMIN') {
     registerPage('residents', 'Residents');

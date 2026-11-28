@@ -1,4 +1,4 @@
-﻿import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+﻿import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
@@ -43,6 +43,21 @@ variables.DEMO_SEED_ENABLED = local.DEMO_SEED_ENABLED || 'false';
 
 if (!['true', 'false'].includes(variables.DEMO_SEED_ENABLED)) {
   throw new Error('DEMO_SEED_ENABLED must be true or false.');
+}
+
+// Community is reached through its API Gateway, at an address the Lambda
+// container can resolve. Without it, announcement drafting answers 503.
+const communityApiIdPath = resolve(outputDirectory, 'community-api-id.txt');
+
+if (existsSync(communityApiIdPath)) {
+  const communityApiId = readFileSync(communityApiIdPath, 'utf8').trim();
+
+  if (!/^[a-z0-9]{6,20}$/.test(communityApiId)) {
+    throw new Error('Unexpected community API ID.');
+  }
+
+  const floci = (process.env.FLOCI_LAMBDA_ENDPOINT || 'http://floci:4566').replace(/\/+$/, '');
+  variables.COMMUNITY_BASE_URL = `${floci}/restapis/${communityApiId}/dev/_user_request_`;
 }
 
 if (Buffer.byteLength(JSON.stringify(variables), 'utf8') > 4096) {

@@ -10,8 +10,15 @@ import internalRoutes from './routes/internalRoutes.js';
 const app = express();
 app.disable('x-powered-by');
 
+const TRACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// A caller's request id is reused for tracing only on internal calls, and
+// only when it is a UUID. It never affects authorization or idempotency.
 app.use((req, res, next) => {
-  req.requestId = randomUUID();
+  const incoming = req.get('X-Request-Id');
+  req.requestId = req.path.startsWith('/internal/') && TRACE_ID.test(incoming || '')
+    ? incoming.toLowerCase()
+    : randomUUID();
   res.setHeader('X-Request-Id', req.requestId);
   next();
 });

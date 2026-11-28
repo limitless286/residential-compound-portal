@@ -1,4 +1,5 @@
-﻿import { changePriority } from '../controllers/maintenancePriorityController.js';
+﻿import { createDraftFromRequest } from '../controllers/announcementDraftController.js';
+import { changePriority } from '../controllers/maintenancePriorityController.js';
 import { reopenRequest } from '../controllers/maintenanceReopenController.js';
 import { confirmResolution } from '../controllers/maintenanceResidentController.js';
 import express from 'express';
@@ -66,6 +67,13 @@ router.patch(
   '/:id/priority',
   requireRole('ADMIN'),
   changePriority
+);
+
+// Creates a community DRAFT announcement; does not change the request.
+router.post(
+  '/:id/announcement-drafts',
+  requireRole('ADMIN'),
+  createDraftFromRequest
 );
 
 export default router;
